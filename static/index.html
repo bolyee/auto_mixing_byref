@@ -29,7 +29,7 @@
                 <!-- File Uploads -->
                 <div class="card upload-section">
                     <h2 class="section-title">오디오 파일 업로드</h2>
-                    
+
                     <!-- Raw Vocal Upload -->
                     <div class="upload-box" id="raw-upload-box">
                         <input type="file" id="raw-file-input" accept="audio/*" hidden>
@@ -73,7 +73,7 @@
                 <!-- Parameters Settings -->
                 <div class="card settings-section">
                     <h2 class="section-title">믹싱 파라미터 설정</h2>
-                    
+
                     <div class="control-group">
                         <div class="control-label">
                             <label>믹싱 처리 모듈 활성화 (Processing Modules)</label>
@@ -164,33 +164,6 @@
                     <div class="chart-container">
                         <canvas id="eqChart"></canvas>
                     </div>
-                </div>
-
-                <!-- Noise Gate Result (chain 최전단, raw 보컬 전처리) -->
-                <div class="card" id="gate-card" style="display: none;">
-                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
-                        <h2 class="section-title" style="margin-bottom: 0;"><span class="num">🚪</span> 노이즈 게이트 (Raw 전처리)</h2>
-                        <div id="gate-status-badge" style="padding: 5px 12px; border-radius: 6px; font-size: 0.85rem;">—</div>
-                    </div>
-                    <div class="meter-grid">
-                        <div class="meter-container">
-                            <span class="meter-label">노이즈 플로어 (Noise Floor)</span>
-                            <span class="meter-value" id="gate-floor-val">— dB</span>
-                        </div>
-                        <div class="meter-container">
-                            <span class="meter-label">게이트 스레숄드 (Threshold)</span>
-                            <span class="meter-value" id="gate-thresh-val">— dB</span>
-                        </div>
-                        <div class="meter-container">
-                            <span class="meter-label">분리도 (SNR)</span>
-                            <span class="meter-value" id="gate-snr-val">— dB</span>
-                        </div>
-                        <div class="meter-container">
-                            <span class="meter-label">감쇠량 (Reduction)</span>
-                            <span class="meter-value" id="gate-reduction-val">— dB</span>
-                        </div>
-                    </div>
-                    <div style="margin-top: 12px; font-size: 0.85rem; color: #a0a8c0;" id="gate-note"></div>
                 </div>
 
                 <!-- Dynamic Range & Serial Comp Meters -->
@@ -330,7 +303,7 @@
                     <div class="title-row-with-badge">
                         <h2 class="section-title">모니터링 & 비교 (A/B Test)</h2>
                     </div>
-                    
+
                     <div class="player-controls-container">
                         <!-- Playback Progress Slider (Global) -->
                         <div class="global-progress-bar">
@@ -350,7 +323,7 @@
                                 <button class="mode-btn" id="mode-mastered" disabled style="display: none;">🎚️ 마스터</button>
                                 <button class="mode-btn" id="mode-ref-song" disabled style="display: none;">💿 레퍼런스 곡 전체</button>
                             </div>
-                            
+
                             <div class="main-audio-controls">
                                 <button class="play-btn" id="master-play-btn" disabled>
                                     <span class="play-icon">▶</span>
@@ -372,7 +345,7 @@
             </section>
         </main>
     </div>
-    
+
     <!-- Hidden HTML5 Audio tags for playback management -->
     <audio id="audio-raw" preload="auto"></audio>
     <audio id="audio-processed" preload="auto"></audio>
@@ -382,6 +355,6 @@
     <audio id="audio-fullmix-raw" preload="auto"></audio>
     <audio id="audio-mastered" preload="auto"></audio>
 
-    <script src="/static/app.js?v=19"></script>
+    <script src="/static/app.js?v=20"></script>
 </body>
 </html>

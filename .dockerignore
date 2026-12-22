@@ -9,3 +9,8 @@ __pycache__/
 .DS_Store
 data/uploads/*
 data/outputs/*
+
+.cache/
+
+.automix-python
+data/

@@ -100,7 +100,7 @@ MODULE_TOGGLE_IDS
 // 2. Upload Box Handlers
 function setupUploadBox(box, input, nameDisplay, onFileSelect) {
     box.addEventListener('click', () => input.click());
-    
+
     input.addEventListener('change', (e) => {
         if (e.target.files.length > 0) {
             const file = e.target.files[0];
@@ -171,7 +171,7 @@ function stopAllAudio() {
 
 function syncPlayState() {
     if (!currentAudio) return;
-    
+
     if (currentAudio.paused) {
         masterPlayBtn.querySelector('.play-icon').textContent = '▶';
     } else {
@@ -181,12 +181,12 @@ function syncPlayState() {
 
 function switchMode(newMode) {
     if (!currentAudio) return;
-    
+
     const wasPlaying = !currentAudio.paused;
     const currentTime = currentAudio.currentTime;
-    
+
     stopAllAudio();
-    
+
     activeMode = newMode;
 
     // Select new active audio + sync button highlight (modes: raw, processed, ref, refsong, fullmix, fullmixraw, mastered)
@@ -204,11 +204,11 @@ function switchMode(newMode) {
         currentAudio.currentTime = currentTime;
     }
     currentAudio.volume = masterVolume.value;
-    
+
     if (wasPlaying) {
         currentAudio.play().catch(err => console.log("Auto-play error:", err));
     }
-    
+
     syncPlayState();
     updateDurationDisplay();
 }
@@ -223,7 +223,7 @@ function updateDurationDisplay() {
 // Master Controls Bindings
 masterPlayBtn.addEventListener('click', () => {
     if (!currentAudio) return;
-    
+
     if (currentAudio.paused) {
         currentAudio.play().catch(err => console.log("Play error:", err));
     } else {
@@ -235,7 +235,7 @@ masterPlayBtn.addEventListener('click', () => {
 // Update Seek Bar & Current Time label
 function handleTimeUpdate(e) {
     if (e.target !== currentAudio || isSeeking) return;
-    
+
     globalSeek.value = Math.floor(currentAudio.currentTime);
     currentTimeDisplay.textContent = formatTime(currentAudio.currentTime);
 }
@@ -286,7 +286,7 @@ globalSeek.addEventListener('input', () => {
 
 globalSeek.addEventListener('change', () => {
     const seekVal = parseFloat(globalSeek.value);
-    
+
     // Seek ALL audios so they remain perfectly in sync
     audioRaw.currentTime = seekVal;
     audioProcessed.currentTime = seekVal;
@@ -323,13 +323,13 @@ modeBtnMastered.addEventListener('click', () => switchMode('mastered'));
 // 4. API Request & Equalization Processing
 processBtn.addEventListener('click', async () => {
     if (!rawFile || !refFile) return;
-    
+
     // Loading State UI
     processBtn.setAttribute('disabled', 'true');
     btnLoader.removeAttribute('hidden');
     processBtn.querySelector('.btn-text').textContent =
         document.getElementById('separate-ref-check').checked ? 'AI 보컬 분리 + 최적화 중... (1~3분)' : '스펙트럼 최적화 분석 중...';
-    
+
     const formData = new FormData();
     formData.append('raw_vocal', rawFile);
     formData.append('ref_vocal', refFile);
@@ -351,16 +351,17 @@ processBtn.addEventListener('click', async () => {
     // Construct mode string from active module toggles.
     const activeModes = activeModuleButtons().map(el => el.dataset.value);
     const mixMode = activeModes.join(',');
-    formData.append('mode', mixMode);
+    // 기존 API에서 'reverb'는 전체 효과 프리셋이다.
+    formData.append('mode', mixMode === 'reverb' ? 'reverb_only' : mixMode);
     if (manualRt60Slider) formData.append('manual_rt60', manualRt60Slider.value);
     if (manualWetSlider) formData.append('manual_wet', manualWetSlider.value);
-    
+
     try {
         const response = await fetch('/api/match-eq', {
             method: 'POST',
             body: formData
         });
-        
+
         // 호스팅 서버는 오류 시 JSON 대신 빈 응답이나 HTML을 반환할 수 있다.
         const responseText = await response.text();
         let data = null;
@@ -376,7 +377,7 @@ processBtn.addEventListener('click', async () => {
         if (!data?.audio_urls?.raw || !data?.audio_urls?.processed || !data?.audio_urls?.ref) {
             throw new Error(`서버에서 정상적인 처리 결과를 받지 못했습니다 (HTTP ${response.status}, ${responseText.trim() ? '응답 형식 오류' : '빈 응답'}). Render 로그를 확인해 주세요.`);
         }
-        
+
         // Setup audio elements sources
         audioRaw.src = data.audio_urls.raw;
         audioProcessed.src = data.audio_urls.processed;
@@ -458,7 +459,7 @@ processBtn.addEventListener('click', async () => {
         downloadBtn.href = dlUrl;
         downloadBtn.setAttribute('download', dlName);
         downloadBtn.style.display = 'inline-flex';
-        
+
         // Show EQ Chart & Tonal Error Card if EQ mode is enabled
         const chartCard = document.getElementById('chart-card');
         if (mixMode.includes('eq') && data.chart_data) {
@@ -471,7 +472,7 @@ processBtn.addEventListener('click', async () => {
         } else {
             if (chartCard) chartCard.style.display = 'none';
         }
-        
+
         // Update Compressor Card
         const compData = data.compression_data;
         if (mixMode.includes('comp') && compData) {
@@ -557,44 +558,6 @@ processBtn.addEventListener('click', async () => {
             document.getElementById('comp-meter-card').style.display = 'none';
         }
 
-        
-        // Update Noise Gate Card (raw 전처리 결과 — mode 무관, 항상 표시)
-        const gateData = data.gate_data;
-        const gateCard = document.getElementById('gate-card');
-        if (gateData) {
-            gateCard.style.display = 'block';
-            const badge = document.getElementById('gate-status-badge');
-            const setG = (id, txt) => { const el = document.getElementById(id); if (el) el.textContent = txt; };
-            const fmt = (v) => (typeof v === 'number') ? v.toFixed(1) : '—';
-
-            if (gateData.active) {
-                badge.textContent = '● 적용됨 (ACTIVE)';
-                badge.style.background = 'rgba(57, 255, 20, 0.12)';
-                badge.style.border = '1px solid rgba(57, 255, 20, 0.4)';
-                badge.style.color = '#39ff14';
-                setG('gate-floor-val',     `${fmt(gateData.noise_floor_db)} dB`);
-                setG('gate-thresh-val',    `${fmt(gateData.threshold_db)} dB`);
-                setG('gate-snr-val',       `${fmt(gateData.snr_db)} dB`);
-                setG('gate-reduction-val', `${fmt(gateData.reduction_db)} dB`);
-                document.getElementById('gate-note').textContent =
-                    `노이즈 플로어(${fmt(gateData.noise_floor_db)}dB) 위 ${fmt(gateData.threshold_db - gateData.noise_floor_db)}dB 지점에 스레숄드 자동 설정 → 구절 사이 배경 소음 제거.`;
-            } else {
-                badge.textContent = '○ 바이패스 (BYPASS)';
-                badge.style.background = 'rgba(160, 168, 192, 0.12)';
-                badge.style.border = '1px solid rgba(160, 168, 192, 0.4)';
-                badge.style.color = '#a0a8c0';
-                setG('gate-floor-val',     gateData.noise_floor_db !== undefined ? `${fmt(gateData.noise_floor_db)} dB` : '— dB');
-                setG('gate-thresh-val',    '미적용');
-                setG('gate-snr-val',       gateData.snr_db !== undefined ? `${fmt(gateData.snr_db)} dB` : '— dB');
-                setG('gate-reduction-val', '0 dB');
-                const reasonMap = { 'already clean': '배경이 이미 충분히 조용함 (원음 보존)', 'low SNR': '노이즈/보컬 분리 불가 (SNR 부족)', 'insufficient signal': '유효 신호 부족' };
-                document.getElementById('gate-note').textContent =
-                    `게이트 미적용 — ${reasonMap[gateData.reason] || '원음 보존'}.`;
-            }
-        } else if (gateCard) {
-            gateCard.style.display = 'none';
-        }
-
         // 수동 리버브 설정 결과 표시
         const reverbData = data.reverb_data;
         if (mixMode.includes('reverb') && reverbData && reverbData.active) {
@@ -640,7 +603,7 @@ processBtn.addEventListener('click', async () => {
             processBtn.querySelector('.btn-text').textContent = '믹스 시작하기';
             btnLoader.setAttribute('hidden', 'true');
         }, 2000);
-        
+
     } catch (error) {
         alert('에러: ' + error.message);
         processBtn.removeAttribute('disabled');
@@ -652,26 +615,26 @@ processBtn.addEventListener('click', async () => {
 // 5. Chart.js Visualization
 function renderChart(chartData, compData) {
     const ctx = document.getElementById('eqChart').getContext('2d');
-    
+
     // Destroy previous chart if it exists
     if (chartInstance) {
         chartInstance.destroy();
     }
-    
+
     const xLabels = chartData.frequencies;
     const rawData = chartData.raw_envelope;
     const refData = chartData.ref_envelope;
     const procData = chartData.proc_envelope;
-    
+
     // Filter curve variables
     const eqX = chartData.eq_curve_x;
     const eqY = chartData.eq_curve_y;
-    
+
     const rawScatter = rawData.map((val, idx) => ({ x: xLabels[idx], y: val }));
     const refScatter = refData.map((val, idx) => ({ x: xLabels[idx], y: val }));
     const procScatter = procData.map((val, idx) => ({ x: xLabels[idx], y: val }));
     const eqScatter = eqY.map((val, idx) => ({ x: eqX[idx], y: val }));
-    
+
     chartInstance = new Chart(ctx, {
         type: 'line',
         data: {

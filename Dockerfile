@@ -21,7 +21,7 @@ COPY requirements.txt .
 # 버전을 짝 맞추고, torchaudio 가 의존성으로 CUDA용 torch 를 끌어와 이미지가 부풀거나
 # CPU torch 를 덮어쓰는 것을 방지한다. (이후 requirements 의 torch/torchaudio 는 이미 충족되어 건너뜀)
 RUN pip install --no-cache-dir --upgrade pip && \
-    pip install --no-cache-dir torch torchaudio --index-url https://download.pytorch.org/whl/cpu && \
+    pip install --no-cache-dir torch==2.8.0 torchaudio==2.8.0 --index-url https://download.pytorch.org/whl/cpu && \
     pip install --no-cache-dir -r requirements.txt
 
 # Demucs 가중치를 빌드 시 미리 받아 이미지에 구워넣는다(torch hub 캐시).

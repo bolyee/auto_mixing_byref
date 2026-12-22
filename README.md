@@ -1,54 +1,84 @@
 # AutoMix
 
-레퍼런스의 음색·다이내믹스를 목표로 보컬 EQ와 컴프레서를 자동 조정하는 웹 애플리케이션이다. 리버브 RT60·Wet은 수동 설정이며, 보컬 분리·반주 합산·마스터링을 선택할 수 있다.
+레퍼런스 보컬의 음색과 다이내믹스를 분석해 내 보컬의 **EQ와 컴프레서**를 자동으로 조절하는 PyTorch 기반 웹 앱입니다. 보컬과 레퍼런스를 업로드하면 처리 전후의 소리를 듣고 EQ 곡선과 압축량을 비교할 수 있습니다.
 
-## 실행
+보컬 한 쌍마다 기본 50회 최적화를 수행합니다. 음색 오차로 EQ 17개 밴드를, 크레스트 팩터 차이로 컴프레서의 Threshold를 조절합니다. 리버브의 RT60과 Wet은 사용자가 직접 설정합니다.
 
-프로젝트의 기존 가상환경을 사용할 때:
+## 빠른 시작
+
+Python 3.10 또는 3.11과 Bash 환경을 권장합니다.
 
 ```bash
+git clone https://github.com/bolyee/auto_mixing_byref.git
+cd auto_mixing_byref
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
 bash run.sh
 ```
 
-브라우저에서 `http://127.0.0.1:8000`으로 접속한다. 새 환경은 의존성을 설치한 뒤 `python main.py`로 실행한다. Dockerfile은 Python 3.10을 기준으로 하며 `docker build -t automix .`, `docker run -p 8000:8000 automix`를 사용한다. 새로운 환경에서의 설치·Docker 빌드는 별도 검증이 필요하다.
+[로컬 웹 화면](http://127.0.0.1:8000)에서 내 보컬과 레퍼런스를 선택하세요. 레퍼런스가 완성된 곡이라면 보컬 분리를 켤 수 있습니다. 반주 합산과 마스터링은 선택 사항입니다.
 
-## 현재 구현 기준 (2026-10-22)
+- 처음 보컬을 분리할 때 Hybrid Demucs 가중치를 다운로드합니다. 일부 압축 음원은 FFmpeg가 필요합니다.
+- 업로드와 결과는 각각 `data/uploads`와 `data/outputs`에 저장합니다. 로컬 실행용이며 서버에서 `/data` 경로로 파일을 제공합니다.
 
-아래 설정과 동작은 이 저장소의 코드를 기준으로 설명한다. 자동 최적화 대상은 보컬 EQ와 컴프레서이며, 리버브 RT60·Wet은 사용자가 수동으로 설정한다.
+## 코드 구조
 
-| 항목 | 현재 설정·동작 |
-| --- | --- |
-| 보컬 전처리 | 44.1 kHz 모노, −6 dBFS 피크 정규화 |
-| 보컬 EQ | 17밴드, 200 Hz–10 kHz, L2·스무딩 각각 0.1 |
-| 보컬 최적화 | EQ·컴프 50회, 학습률 각각 0.05, 톤→EQ / CF→컴프 경사 분리 |
-| 컴프레서 | threshold 학습, ratio 기본 10:1 고정 설정, attack 0.5 ms / release 120 ms / knee 4 dB |
-| 수동 리버브 | RT60 0.1–4.0초, Wet 0–1, API 기본 1.0초·0.2; 파라미터 학습 없음 |
-| 음색 평가·차트 | 내부와 같은 reflect STFT, 80개 Slaney 멜 필터, 필터 무게중심 기반 평가 대역, 평균 dB 정렬 |
-| 최종 음색 오차 | 소프트 리미터 적용 후 출력의 내부 L_tone_raw = 화면 tonal_error |
-| CF 분석 | 원본·레퍼런스 각각 최대 LUFS 10초 구간; 곡 전체 CF는 참고값 |
-| 반주 합산 | 각 신호의 최대 LUFS 3초로 밸런스 조절, API 보컬 게인 기본 −2 dB |
-| 마스터링 EQ | 15밴드, 20 Hz–10 kHz, L2·스무딩 각각 0.5, 학습률 0.05 |
-| 마스터링 드라이브 | 학습률 0.1; EQ와 같은 외부 루프에서 각각 300회 갱신 |
-| 마스터링 손실 | 톤→EQ, 리미터 출력 LUFS 차이 제곱·GR 페널티→드라이브 |
-| 감쇄 제어 | 선택한 10초에 3.0 dB 초과 GR 페널티, 3.5 dB 기준 추가 가드; 전곡 상한 아님 |
-| 추가 가드 | Adam 이후 최대 80회, 드라이브 0.25 dB씩 감쇠, 하한 −12 dB |
-| 출력 실링 | 마스터링 샘플 피크 −0.3 dBFS; True Peak 적합성 별도 검증 |
+| 경로 | 역할 |
+|---|---|
+| [pipeline.py](pipeline.py) | 입력부터 최종 WAV 저장까지의 전체 흐름 |
+| [config.py](config.py) | 처리 모드, 분석 설정, 학습률 |
+| [models/](models/) | EQ, 컴프레서, 수동 리버브, 리미터 |
+| [training/](training/) | 학습 루프, 손실 함수, 음량 측정 |
+| [audio/](audio/) | 전처리, 평가, 보컬 분리, 반주 합산, 마스터링 |
+| [main.py](main.py) · [static/](static/) | FastAPI 서버와 웹 화면 |
 
-보컬 신호 흐름은 STFT → EQ → iSTFT → 시간영역 컴프 → 선택적 수동 리버브 → 출력 소프트 리미터이다. 반주가 없으면 처리 보컬 자체를 마스터링할 수 있다. 분리한 레퍼런스 보컬은 보컬 처리 목표로, 업로드 원본 레퍼런스는 마스터링 목표로 사용한다.
+학습 과정을 보려면 [match_e2e](pipeline.py#L20)에서 시작해 [train](training/trainer.py#L81)과 [forward_for_training](training/trainer.py#L48)을 따라가세요.
 
-마스터링의 300회와 보컬의 50회는 별도 단계이다. 마스터링은 전체 곡 평균 스펙트럼으로 EQ를 평가하고 선택한 10초에서 LUFS·GR을 평가한다. 보컬 화면 평가 방식 통일은 마스터링의 별도 분석 경로를 변경한 것이 아니다.
+<details>
+<summary>처리 단계별 코드와 경사 분리 원리</summary>
 
-## 파일 구성
+## 코드 읽는 순서
 
-- `main.py`: 업로드 API, 처리 호출, 결과 응답 및 정적 파일 제공
-- `pipeline.py`: 보컬 최적화와 렌더링, 내부·화면 결과 평가
-- `modules.py`: EQ·컴프·리버브·리미터, 반주 합산과 통합 마스터링
-- `losses.py`: 멜 톤 손실, CF 및 LUFS 측정, 감쇠 지표
-- `separation.py`: torchaudio `HDEMUCS_HIGH_MUSDB_PLUS` 보컬 분리
-- `static/`: 그래프, 비교 재생, 다운로드 UI
+먼저 [pipeline.py의 match_e2e](pipeline.py)를 한 번 읽고, [training/trainer.py의 train](training/trainer.py)으로 들어가면 학습 루프를 따라갈 수 있다.
 
-## 구현 참고
+| BOX | 파일과 함수 | 확인할 내용 |
+|---|---|---|
+| 1~2 | [config.py](config.py) · parse_mode, TrainingConfig | 활성 효과와 학습 설정 |
+| 3 | [audio/preprocessing.py](audio/preprocessing.py) · load_vocal | 44.1 kHz 모노, 피크 −6 dBFS, 파형 [T] |
+| 4 | [models/chain.py](models/chain.py) · E2EChain | STFT → EQ → iSTFT → 컴프레서 → 선택한 리버브 |
+| 5 | [training/losses.py](training/losses.py) · DSPMatchingLoss | 전체 음색과 하이라이트의 다이내믹스 비교 |
+| 6~7 | [training/trainer.py](training/trainer.py) · parameter_groups, Windows.select | 학습률 지정, 두 보컬에서 각각 가장 큰 10초 선택 |
+| 8-1~3 | [training/trainer.py](training/trainer.py) · train, forward_for_training | 매 스텝 기울기를 비우고 두 미분 경로를 분리 |
+| 8-4 | [training/losses.py](training/losses.py) · tone_loss, dyn_loss | 평균 mel dB 차이와 크레스트 팩터 차이. EQ 페널티는 trainer.eq_penalty에서 계산 |
+| 8-5 | [training/trainer.py](training/trainer.py) · train | 각 손실에 backward를 호출한 뒤 Adam으로 한 번 갱신 |
+| 9 | [pipeline.py](pipeline.py) · render | 기울기 추적을 끄고 스테레오 [2, T] 생성 |
+| 10 | [audio/metrics.py](audio/metrics.py) · evaluate | 최종 파형의 음색, 다이내믹스, 잔향, 차트와 학습 이력 반환 |
 
-API 기본값은 [main.py](main.py), 보컬 최적화와 수동 리버브 적용은 [pipeline.py](pipeline.py), 오디오 처리 모듈과 마스터링은 [modules.py](modules.py), 평가 지표는 [losses.py](losses.py)에서 확인할 수 있다.
+### 파라미터와 경사
 
-위 표는 구현 설정을 설명하며, 별도의 성능 검증 결과를 의미하지 않는다.
+- [EQ](models/equalizer.py)는 기본 17개 밴드의 theta를 학습한다. 200 Hz 이상 10 kHz 미만을 조절한다. 기본 배율 15는 보컬 게인의 절대 상한이 아니다. 큰 게인과 인접 밴드 차이에 페널티를 부과한다.
+- [컴프레서](models/compressor.py)는 raw_threshold 한 개를 학습한다. Ratio는 기본 10 대 1로 고정한다. [어택과 릴리즈](models/ballistics.py)의 역전파는 리미터와 공유한다.
+- 음색 경로에서는 컴프레서 Threshold를 고정하고, 다이내믹스 경로에서는 EQ 출력을 detach한다. 크레스트 팩터는 True Peak dBTP에서 RMS dB를 뺀 값이다. 구간 선택에 쓰는 LUFS와 구분한다.
+- [수동 리버브](models/reverb.py)는 한 번 만든 스테레오 임펄스 응답을 재사용한다. RT60과 Wet은 고정 버퍼다. 효과가 켜지면 학습 중에도 잔향을 거친 출력으로 오차를 구한다. [감쇠 지표](audio/decay.py)는 최종 평가에서만 사용한다.
+- [main.py](main.py)는 입력을 받아 선택에 따라 [보컬 분리](audio/separation.py), 보컬 매칭, [반주 합산](audio/mixing.py), [마스터링](audio/mastering.py)을 실행한다. 마스터링에는 별도의 EQ와 [리미터](models/limiter.py)가 있다.
+
+</details>
+
+## Python에서 직접 실행
+
+```python
+from pipeline import match_e2e
+
+result = match_e2e("raw.wav", "ref.wav", "data/outputs/demo.wav", mode="both")
+print(result["tonal_error"], result["dynamics_error"])
+```
+
+`both`는 EQ와 컴프레서를 함께 사용합니다. `eq`, `comp`, `reverb_only`로 효과를 하나씩 선택하거나 `eq,comp,reverb`처럼 조합할 수 있습니다. 기존 API의 `reverb`는 세 효과 전체를 의미합니다.
+
+## 테스트
+
+```bash
+bash run.sh -m unittest discover -v
+```
+
+합성 음원으로 경사 분리, 파라미터 그룹, 구간 선택, 파일 저장, 리버브 단독 처리와 마스터링 요청을 확인합니다. 이전 버전과 동일한 입력을 비교하는 절차는 [테스트 안내](tests/README.md)에 정리했습니다.

@@ -1,51 +1,26 @@
-# --- Python ---
-venv/
+# Python and local settings
 .venv/
+venv/
+.automix-python
 __pycache__/
 *.py[cod]
-*.so
+*.egg-info/
+.cache/
 .pytest_cache/
 .mypy_cache/
-*.egg-info/
-
-# --- OS ---
 .DS_Store
-._*
-Thumbs.db
+*.log
 
-# --- Audio assets (large / copyrighted) ---
-사용할음악들/
+# Audio, generated files and weights
+data/
 *.wav
 *.mp3
 *.flac
 *.aiff
 *.m4a
 *.ogg
-
-# --- Runtime data ---
-data/uploads/
-data/outputs/
-.ir_cache/
 *.npz
-
-# --- Model weights / checkpoints ---
-*.tar
 *.pt
 *.pth
 *.ckpt
-
-# --- Docs / papers ---
-ddsp_paper.pdf
-
-# --- Local presentation materials ---
-/presentation_*.md
-/presentation_*.pdf
-
-# --- Local tooling ---
-.claude/
-*.log
-# Local documents and diagrams
-*.pdf
-*.svg
-/presentation_*.md
-/PROJECT_BRIEF.md
+*.tar
